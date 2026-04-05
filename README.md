@@ -23,11 +23,12 @@ finance-backend/
     main.py                  # App entry point, middleware, seeding
     core/
       config.py              # App settings and configuration
-      security.py            # Security utilities (user verification, ownership)
+      security.py            # Security utilities (active user check, ownership)
       rbac.py                # Role-based access control logic
       limiter.py             # Rate limiter (defined once, reused across routes)
       logger.py              # Request and error logging
       constants.py           # Error constants (ERROR_NOT_FOUND, ERROR_FORBIDDEN)
+      result.py              # ServiceResult class for clean error handling
     models/
       models.py              # Database models (User, Record, RecordType enum)
     schemas/
@@ -41,7 +42,7 @@ finance-backend/
       record_service.py      # Record business logic + ownership enforcement
     repositories/
       user_repository.py     # User database queries only
-      record_repository.py   # Record database queries only
+      record_repository.py   # Record database queries only (accepts filters dict)
     db/
       database.py            # Database connection and session management
     tests/
@@ -60,10 +61,14 @@ This project follows a strict 3-layer architecture:
 ```
 Route Layer      -> HTTP handling only (request, response, status codes)
 Service Layer    -> Business logic only (ownership, rules, decisions)
-Repository Layer -> Database queries only (no business logic)
+Repository Layer -> Database queries only (no business logic, accepts filters dict)
 ```
 
-This keeps each layer focused on one job making the codebase easy to maintain and extend.
+Key design decisions:
+- Repository knows nothing about roles or admin logic
+- Service computes filters and passes them to repository
+- Routes only handle HTTP concerns
+- ServiceResult class used for clean error propagation from service to route
 
 ---
 
@@ -76,6 +81,8 @@ This keeps each layer focused on one job making the codebase easy to maintain an
 | write         | NO     | NO      | YES   |
 | delete        | NO     | NO      | YES   |
 | manage_users  | NO     | NO      | YES   |
+
+Adding a new role only requires updating the permission map in rbac.py. No endpoint changes needed.
 
 ---
 
@@ -170,16 +177,16 @@ x-user-id: 3   -> viewer (read only)
 
 GET /records/ supports the following query parameters:
 
-| Parameter  | Description                        | Example        |
-|------------|------------------------------------|----------------|
-| type       | Filter by income or expense        | ?type=income   |
-| category   | Filter by category                 | ?category=food |
-| start_date | Filter records from this date      | ?start_date=.. |
-| end_date   | Filter records until this date     | ?end_date=..   |
-| sort_by    | Sort by date or amount             | ?sort_by=date  |
-| order      | Sort order asc or desc             | ?order=asc     |
-| limit      | Number of records (default 10)     | ?limit=5       |
-| offset     | Pagination offset (default 0)      | ?offset=10     |
+| Parameter  | Description                    | Example        |
+|------------|--------------------------------|----------------|
+| type       | Filter by income or expense    | ?type=income   |
+| category   | Filter by category             | ?category=food |
+| start_date | Filter records from this date  | ?start_date=.. |
+| end_date   | Filter records until this date | ?end_date=..   |
+| sort_by    | Sort by date or amount         | ?sort_by=date  |
+| order      | Sort order asc or desc         | ?order=asc     |
+| limit      | Number of records (default 10) | ?limit=5       |
+| offset     | Pagination offset (default 0)  | ?offset=10     |
 
 ---
 
@@ -215,6 +222,7 @@ GET /records/ supports the following query parameters:
 - Non-admin users can only access their own records
 - Inactive users are blocked from all operations
 - Ownership is enforced in the service layer not the route layer
+- Repository receives a filters dict and knows nothing about roles
 
 ---
 
@@ -227,7 +235,7 @@ pytest app/tests/ -v
 All 31 tests should pass covering:
 - RBAC access control
 - Record CRUD operations
-- Ownership enforcement (negative test cases)
+- Ownership enforcement including negative test cases
 - User management
 - Summary endpoint and calculations
 
@@ -236,12 +244,13 @@ All 31 tests should pass covering:
 ## Assumptions
 
 - Authentication is mocked via x-user-id header
-- Roles and permissions are predefined and centrally managed
+- Roles and permissions are predefined and centrally managed in rbac.py
 - Admin has full access to all records regardless of ownership
 - Non-admin users can only read and access their own records
 - Inactive users are blocked from all operations
-- SQLite is used for simplicity. Switching to PostgreSQL only requires changing one line in database.py
-- Rate limiting is applied only on POST /records/ (10 requests per minute)
+- SQLite is used for simplicity. Switching to PostgreSQL only requires changing DATABASE_URL in config.py
+- Rate limiting is applied only on POST /records/ at 10 requests per minute
+- Data resets on server restart since SQLite is used. This is expected behavior for a demo deployment
 
 ---
 
@@ -251,8 +260,11 @@ All 31 tests should pass covering:
 - Request logging with timestamps, method, URL, status code, and response time
 - 31 tests across RBAC, records, users, summary, and ownership
 - Pagination, filtering, and sorting on GET /records/
-- Enum for record type (income/expense) for type safety
+- RecordType enum unified across model and schema for type safety
 - Constants for error strings to avoid magic strings
-- 3 layer architecture (route, service, repository)
+- ServiceResult class for clean and scalable error propagation
+- 3 layer architecture with clean separation (route, service, repository)
+- Repository accepts filters dict so it contains zero business logic
 - Indexes on user_id and date columns for better query performance
+- DB config moved to settings via pydantic-settings
 - Swagger UI available at /docs
