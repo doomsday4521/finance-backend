@@ -6,8 +6,7 @@ from app.models.models import Record
 
 def get_all_records(
     db: Session,
-    user_id: int,
-    is_admin: bool,
+    filters: dict,
     type: Optional[str] = None,
     category: Optional[str] = None,
     start_date: Optional[datetime] = None,
@@ -19,8 +18,9 @@ def get_all_records(
 ):
     query = db.query(Record)
 
-    if not is_admin:
-        query = query.filter(Record.user_id == user_id)
+    # Apply ownership filter if present
+    if "user_id" in filters:
+        query = query.filter(Record.user_id == filters["user_id"])
 
     if type:
         query = query.filter(Record.type == type)
@@ -102,15 +102,14 @@ def delete_record(db: Session, record: Record):
 
 def get_records_for_summary(
     db: Session,
-    user_id: int,
-    is_admin: bool,
+    filters: dict,
     start_date: Optional[datetime] = None,
     end_date: Optional[datetime] = None
 ):
     query = db.query(Record)
 
-    if not is_admin:
-        query = query.filter(Record.user_id == user_id)
+    if "user_id" in filters:
+        query = query.filter(Record.user_id == filters["user_id"])
     if start_date:
         query = query.filter(Record.date >= start_date)
     if end_date:

@@ -58,12 +58,12 @@ def get_record(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("read"))
 ):
-    record, error = record_service.get_record_by_id(db, record_id, current_user)
-    if error == ERROR_NOT_FOUND:
+    result = record_service.get_record_by_id(db, record_id, current_user)
+    if result.error == ERROR_NOT_FOUND:
         raise HTTPException(status_code=404, detail="Record not found")
-    if error == ERROR_FORBIDDEN:
+    if result.error == ERROR_FORBIDDEN:
         raise HTTPException(status_code=403, detail="Access denied")
-    return record
+    return result.data
 
 
 @router.put("/{record_id}", response_model=RecordResponse)
@@ -73,16 +73,16 @@ def update_record(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("write"))
 ):
-    record, error = record_service.update_record(
+    result = record_service.update_record(
         db, record_id, current_user,
         payload.amount, payload.type,
         payload.category, payload.date, payload.notes
     )
-    if error == ERROR_NOT_FOUND:
+    if result.error == ERROR_NOT_FOUND:
         raise HTTPException(status_code=404, detail="Record not found")
-    if error == ERROR_FORBIDDEN:
+    if result.error == ERROR_FORBIDDEN:
         raise HTTPException(status_code=403, detail="Access denied")
-    return record
+    return result.data
 
 
 @router.delete("/{record_id}")
@@ -91,9 +91,9 @@ def delete_record(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_permission("delete"))
 ):
-    result, error = record_service.delete_record(db, record_id, current_user)
-    if error == ERROR_NOT_FOUND:
+    result = record_service.delete_record(db, record_id, current_user)
+    if result.error == ERROR_NOT_FOUND:
         raise HTTPException(status_code=404, detail="Record not found")
-    if error == ERROR_FORBIDDEN:
+    if result.error == ERROR_FORBIDDEN:
         raise HTTPException(status_code=403, detail="Access denied")
-    return result
+    return result.data

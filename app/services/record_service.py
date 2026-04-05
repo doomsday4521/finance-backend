@@ -4,6 +4,7 @@ from datetime import datetime
 from app.repositories import record_repository
 from app.models.models import User, RecordType
 from app.core.constants import ERROR_NOT_FOUND, ERROR_FORBIDDEN
+from app.core.result import ServiceResult
 
 
 def get_all_records(
@@ -18,9 +19,12 @@ def get_all_records(
     limit: int = 10,
     offset: int = 0
 ):
-    is_admin = current_user.role == "admin"
+    filters = {}
+    if current_user.role != "admin":
+        filters["user_id"] = current_user.id
+
     return record_repository.get_all_records(
-        db, current_user.id, is_admin, type, category,
+        db, filters, type, category,
         start_date, end_date, sort_by, order, limit, offset
     )
 
@@ -28,10 +32,10 @@ def get_all_records(
 def get_record_by_id(db: Session, record_id: int, current_user: User):
     record = record_repository.get_record_by_id(db, record_id)
     if not record:
-        return None, ERROR_NOT_FOUND
+        return ServiceResult(error=ERROR_NOT_FOUND)
     if current_user.role != "admin" and record.user_id != current_user.id:
-        return None, ERROR_FORBIDDEN
-    return record, None
+        return ServiceResult(error=ERROR_FORBIDDEN)
+    return ServiceResult(data=record)
 
 
 def create_record(
@@ -60,23 +64,23 @@ def update_record(
 ):
     record = record_repository.get_record_by_id(db, record_id)
     if not record:
-        return None, ERROR_NOT_FOUND
+        return ServiceResult(error=ERROR_NOT_FOUND)
     if current_user.role != "admin" and record.user_id != current_user.id:
-        return None, ERROR_FORBIDDEN
+        return ServiceResult(error=ERROR_FORBIDDEN)
     updated = record_repository.update_record(
         db, record, amount, type, category, date, notes
     )
-    return updated, None
+    return ServiceResult(data=updated)
 
 
 def delete_record(db: Session, record_id: int, current_user: User):
     record = record_repository.get_record_by_id(db, record_id)
     if not record:
-        return None, ERROR_NOT_FOUND
+        return ServiceResult(error=ERROR_NOT_FOUND)
     if current_user.role != "admin" and record.user_id != current_user.id:
-        return None, ERROR_FORBIDDEN
+        return ServiceResult(error=ERROR_FORBIDDEN)
     record_repository.delete_record(db, record)
-    return {"message": "Record deleted successfully"}, None
+    return ServiceResult(data={"message": "Record deleted successfully"})
 
 
 def get_summary(
@@ -85,9 +89,12 @@ def get_summary(
     start_date: Optional[datetime] = None,
     end_date: Optional[datetime] = None
 ):
-    is_admin = current_user.role == "admin"
+    filters = {}
+    if current_user.role != "admin":
+        filters["user_id"] = current_user.id
+
     records = record_repository.get_records_for_summary(
-        db, current_user.id, is_admin, start_date, end_date
+        db, filters, start_date, end_date
     )
 
     total_income = sum(r.amount for r in records if r.type == RecordType.income)

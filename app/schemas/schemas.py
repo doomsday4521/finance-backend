@@ -1,22 +1,26 @@
-from pydantic import BaseModel,validator
+from pydantic import BaseModel, validator
 from typing import Optional
 from datetime import datetime
+from app.models.models import RecordType
+
+# ─── User Schemas ───────────────────────────────
 
 class UserCreate(BaseModel):
-    name:str
-    role:str
-    status:str="active"
+    name: str
+    role: str
+    status: str = "active"
+
     @validator("role")
-    def role_must_be_valid(cls,v):
+    def role_must_be_valid(cls, v):
         if v not in ["viewer", "analyst", "admin"]:
             raise ValueError("Role must be viewer, analyst or admin")
         return v
+
     @validator("status")
     def status_must_be_valid(cls, v):
         if v not in ["active", "inactive"]:
             raise ValueError("Status must be active or inactive")
         return v
-    
 
 class UserUpdate(BaseModel):
     name: Optional[str] = None
@@ -35,7 +39,6 @@ class UserUpdate(BaseModel):
             raise ValueError("Status must be active or inactive")
         return v
 
-
 class UserResponse(BaseModel):
     id: int
     name: str
@@ -46,9 +49,11 @@ class UserResponse(BaseModel):
         from_attributes = True
 
 
+# ─── Record Schemas ──────────────────────────────
+
 class RecordCreate(BaseModel):
     amount: float
-    type: str       # income or expense
+    type: RecordType
     category: str
     date: datetime
     notes: Optional[str] = None
@@ -59,17 +64,9 @@ class RecordCreate(BaseModel):
             raise ValueError("Amount must be greater than 0")
         return v
 
-    @validator("type")
-    def type_must_be_valid(cls, v):
-        if v not in ["income", "expense"]:
-            raise ValueError("Type must be income or expense")
-        return v
-    
-
-
 class RecordUpdate(BaseModel):
     amount: Optional[float] = None
-    type: Optional[str] = None
+    type: Optional[RecordType] = None
     category: Optional[str] = None
     date: Optional[datetime] = None
     notes: Optional[str] = None
@@ -77,7 +74,7 @@ class RecordUpdate(BaseModel):
 class RecordResponse(BaseModel):
     id: int
     amount: float
-    type: str
+    type: RecordType
     category: str
     date: datetime
     notes: Optional[str]
